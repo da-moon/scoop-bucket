@@ -6,7 +6,7 @@
   "architecture": {
     "64bit": {
       "url": "https://github.com/block/goose/releases/download/v1.27.2/goose-x86_64-pc-windows-msvc.zip",
-      "hash": "Continue='SilentlyContinue'; =New-TemporaryFile; Invoke-WebRequest -Uri 'https://github.com/block/goose/releases/download/v1.27.2/goose-x86_64-pc-windows-msvc.zip' -OutFile ; (Get-FileHash  -Algorithm SHA256).Hash"
+      "hash": "988FD4405C1501FACFD1B3ACFD6B0E9C30B5544F4EF4CD31D97B8DBAF88783C4"
     }
   },
   "installer": {
