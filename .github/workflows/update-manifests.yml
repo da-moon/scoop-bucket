@@ -1,0 +1,85 @@
+name: Update Scoop Manifests
+
+on:
+  schedule:
+    - cron: '0 6 * * *' # daily at 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-manifests:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Scoop
+        shell: powershell
+        run: |
+          Set-ExecutionPolicy Bypass -Scope Process -Force
+          Invoke-RestMethod -Uri https://get.scoop.sh | Invoke-Expression
+          scoop install git
+
+      - name: Locate checkver
+        shell: powershell
+        run: |
+          $checkver = Join-Path (scoop prefix scoop) 'bin\checkver.ps1'
+          if (-not (Test-Path $checkver)) {
+            throw "checkver.ps1 not found at $checkver"
+          }
+          Write-Host "Using checkver at: $checkver"
+
+      - name: Update manifests with checkver
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Continue"
+          $checkver = Join-Path (scoop prefix scoop) 'bin\checkver.ps1'
+
+          Get-ChildItem .\bucket\*.json | ForEach-Object {
+            $path = $_.FullName
+            $name = $_.BaseName
+
+            try {
+              $manifest = Get-Content $path -Raw | ConvertFrom-Json
+            } catch {
+              Write-Warning ("Skipping {0}: invalid JSON ({1})" -f $name, $_)
+              return
+            }
+
+            if (-not $manifest.checkver) {
+              Write-Host "Skipping $name: no checkver block"
+              return
+            }
+
+            Write-Host "Checking $name..."
+            try {
+              & $checkver $name -Dir $PWD -u
+            } catch {
+              Write-Warning ("Failed to update {0}: {1}" -f $name, $_)
+            }
+          }
+
+      - name: Show diff
+        shell: powershell
+        run: |
+          git diff -- bucket/
+
+      - name: Commit and push changes
+        shell: powershell
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          $changed = git status --porcelain -- bucket/
+          if ($changed) {
+            git add bucket
+            git commit -m "chore(bucket): auto-update manifests"
+            git push
+          } else {
+            Write-Host "No manifest changes to commit"
+          }
